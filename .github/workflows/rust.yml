@@ -1,0 +1,79 @@
+name: Rust CI
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Install Linux system deps (eframe / winit / wgpu)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y pkg-config libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev libx11-dev libxcb1-dev
+
+      - name: Build
+        run: cargo build --release --workspace
+
+      - name: Test
+        run: cargo test --workspace
+
+      - name: Clippy (advisory)
+        run: cargo clippy --workspace --all-targets
+
+      - name: Stage artifacts (Linux)
+        if: runner.os != 'Windows'
+        run: |
+          mkdir -p stage
+          cp target/release/champollion target/release/champollion-gui stage/
+          cp LICENSE README.md stage/
+          cp rust/README.md stage/RUST-README.md
+          cd stage && zip -r ../champollion-Linux.zip .
+
+      - name: Stage artifacts (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force stage | Out-Null
+          Copy-Item target/release/champollion.exe, target/release/champollion-gui.exe stage/
+          Copy-Item LICENSE, README.md, rust/README.md stage/
+          Copy-Item rust/README.md stage/RUST-README.md
+          Compress-Archive -Path stage/* -DestinationPath champollion-Windows.zip
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: champollion-${{ runner.os }}
+          path: champollion-*.zip
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          merge-multiple: true
+          path: dist
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*
