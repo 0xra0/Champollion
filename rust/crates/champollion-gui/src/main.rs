@@ -7,6 +7,13 @@ mod app;
 use eframe::egui;
 
 fn main() -> eframe::Result {
+    // `champollion-gui [files-or-dirs...]` preloads the given .pex files
+    // (directories are scanned recursively) at startup.
+    let initial: Vec<std::path::PathBuf> = std::env::args()
+        .skip(1)
+        .filter(|a| !a.starts_with('-'))
+        .map(std::path::PathBuf::from)
+        .collect();
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_inner_size([1180.0, 760.0])
@@ -20,7 +27,7 @@ fn main() -> eframe::Result {
         options,
         Box::new(|cc| {
             setup_style(&cc.egui_ctx);
-            Ok(Box::new(app::ChampollionApp::new(cc)))
+            Ok(Box::new(app::ChampollionApp::new(cc, initial)))
         }),
     )
 }

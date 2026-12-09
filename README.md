@@ -12,6 +12,8 @@ source (`.psc`), producing output **byte-for-byte identical to the original
 C++ Champollion v1.3.2** — verified against a C++ reference build on 108
 real-world Starfield scripts (all 108 md5-identical).
 
+![Champollion GUI decompiling STBPQuestEvent01.pex (Starborn Prime mod)](docs/screenshot.png)
+
 ## Features
 
 - **Decompile `.pex` → `.psc`** for Skyrim (big-endian PEX), Fallout 4,
@@ -21,6 +23,7 @@ real-world Starfield scripts (all 108 md5-identical).
   highlighting, header inspector, per-file or batch mode
 - **CLI** with glob input, recursive directory scanning and parallel
   decompilation (rayon)
+- `champollion-gui [files-or-dirs...]` preloads scripts on launch
 - Struct member / property group ordering restored from PEX debug info
 - Debug line number comments (`; #DEBUG_LINE_NO:`) from PEX debug data
 - Experimental Starfield syntax (`Guard`, `TryGuard`,

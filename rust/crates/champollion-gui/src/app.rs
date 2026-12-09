@@ -88,8 +88,8 @@ impl Default for Options {
 }
 
 impl ChampollionApp {
-    pub fn new(_cc: &eframe::CreationContext<'_>) -> Self {
-        ChampollionApp {
+    pub fn new(_cc: &eframe::CreationContext<'_>, initial: Vec<PathBuf>) -> Self {
+        let mut app = ChampollionApp {
             files: Vec::new(),
             selected: None,
             results: HashMap::new(),
@@ -105,7 +105,11 @@ impl ChampollionApp {
             busy_count: 0,
             done_count: 0,
             total_count: 0,
+        };
+        if !initial.is_empty() {
+            app.add_paths(initial);
         }
+        app
     }
 
     fn add_paths(&mut self, paths: Vec<PathBuf>) {
