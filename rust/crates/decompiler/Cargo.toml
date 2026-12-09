@@ -1,0 +1,12 @@
+[package]
+name = "decompiler"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Papyrus PEX-to-PSC decompiler — faithful Rust port of Champollion's Decompiler library"
+
+[dependencies]
+pex = { path = "../pex" }
+thiserror.workspace = true
+chrono = "0.4"
+regex = "1"

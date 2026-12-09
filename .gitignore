@@ -79,3 +79,7 @@ Pex/Pex.vcxproj.user
 Pex/INSTALL.vcxproj
 Pex/INSTALL.vcxproj.filters
 x64/
+
+# Rust
+rust/target/
+**/*.rs.bk

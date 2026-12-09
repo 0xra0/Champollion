@@ -1,0 +1,20 @@
+[package]
+name = "champollion-gui"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Champollion GUI — modern egui/eframe (wgpu) desktop app"
+
+[[bin]]
+name = "champollion-gui"
+path = "src/main.rs"
+
+[dependencies]
+pex = { path = "../pex" }
+decompiler = { path = "../decompiler" }
+eframe = { version = "0.32", default-features = false, features = ["wgpu", "default_fonts", "x11", "wayland"] }
+# Enable wgpu's native backends; eframe with default-features=false leaves
+# wgpu without any backend, which panics at startup ("No wgpu backend feature").
+wgpu = { version = "25", default-features = false, features = ["vulkan", "gles", "metal", "dx12"] }
+rfd = "0.15"
+chrono = "0.4"

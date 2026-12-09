@@ -1,0 +1,19 @@
+[package]
+name = "champollion"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Champollion PEX decompiler CLI"
+
+[[bin]]
+name = "champollion"
+path = "src/main.rs"
+
+[dependencies]
+pex = { path = "../pex" }
+decompiler = { path = "../decompiler" }
+anyhow.workspace = true
+clap = { version = "4", features = ["derive"] }
+rayon.workspace = true
+chrono = "0.4"
+glob = "0.3"
