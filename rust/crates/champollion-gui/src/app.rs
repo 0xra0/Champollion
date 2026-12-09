@@ -66,6 +66,15 @@ pub struct ChampollionApp {
     busy_count: usize,
     done_count: usize,
     total_count: usize,
+    /// `--screenshot <path>` mode: staged demo state, then save PNG and exit.
+    screenshot: Option<ScreenshotStage>,
+}
+
+/// State machine for `--screenshot` mode.
+struct ScreenshotStage {
+    path: PathBuf,
+    frames: u32,
+    requested: bool,
 }
 
 #[derive(Clone)]
@@ -88,7 +97,11 @@ impl Default for Options {
 }
 
 impl ChampollionApp {
-    pub fn new(_cc: &eframe::CreationContext<'_>, initial: Vec<PathBuf>) -> Self {
+    pub fn new(
+        _cc: &eframe::CreationContext<'_>,
+        initial: Vec<PathBuf>,
+        screenshot: Option<PathBuf>,
+    ) -> Self {
         let mut app = ChampollionApp {
             files: Vec::new(),
             selected: None,
@@ -105,9 +118,18 @@ impl ChampollionApp {
             busy_count: 0,
             done_count: 0,
             total_count: 0,
+            screenshot: screenshot.map(|path| ScreenshotStage { path, frames: 0, requested: false }),
         };
         if !initial.is_empty() {
             app.add_paths(initial);
+        }
+        if app.screenshot.is_some() && !app.files.is_empty() {
+            // Stage the demo state: select the first file and decompile it
+            // right away, as if the user had clicked through the UI.
+            let path = app.files[0].path.clone();
+            app.selected = Some(0);
+            app.log_line(format!("Decompiling {}…", path.display()));
+            app.spawn_worker(vec![path]);
         }
         app
     }
@@ -312,6 +334,49 @@ fn timestamp() -> String {
 impl eframe::App for ChampollionApp {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         self.poll_worker();
+
+        // Screenshot mode: keep repainting while staging, request the window
+        // size we want for docs, then capture the framebuffer and exit.
+        if self.screenshot.is_some() {
+            ctx.request_repaint_after(std::time::Duration::from_millis(50));
+        }
+        if let Some(stage) = self.screenshot.as_mut() {
+            stage.frames = stage.frames.saturating_add(1);
+            if !stage.requested {
+                // Keep asking: tiling window managers may clamp/override it
+                // once; a floating window honors the request.
+                ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(egui::vec2(1180.0, 760.0)));
+            }
+            if stage.frames >= 40 && !stage.requested {
+                stage.requested = true;
+                // egui 0.32 API: request via ViewportCommand, the reply arrives
+                // as an Event::Screenshot in the input state of a later frame.
+                ctx.send_viewport_cmd(egui::ViewportCommand::Screenshot(egui::UserData::default()));
+            }
+        }
+        if self.screenshot.as_ref().is_some_and(|s| s.requested) {
+            let image = ctx.input(|i| {
+                i.raw.events.iter().find_map(|e| match e {
+                    egui::Event::Screenshot { image, .. } => Some(std::sync::Arc::clone(image)),
+                    _ => None,
+                })
+            });
+            if let Some(image) = image {
+                if let Some(stage) = self.screenshot.take() {
+                    match image::save_buffer(
+                        &stage.path,
+                        image.as_raw(),
+                        image.width() as u32,
+                        image.height() as u32,
+                        image::ColorType::Rgba8,
+                    ) {
+                        Ok(()) => println!("Screenshot saved to {}", stage.path.display()),
+                        Err(err) => eprintln!("Failed to save screenshot: {}", err),
+                    }
+                }
+                std::process::exit(0);
+            }
+        }
 
         // Drag and drop of .pex files / folders.
         let dropped: Vec<PathBuf> = ctx.input(|i| {

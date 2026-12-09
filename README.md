@@ -23,7 +23,9 @@ real-world Starfield scripts (all 108 md5-identical).
   highlighting, header inspector, per-file or batch mode
 - **CLI** with glob input, recursive directory scanning and parallel
   decompilation (rayon)
-- `champollion-gui [files-or-dirs...]` preloads scripts on launch
+- `champollion-gui [files-or-dirs...]` preloads scripts on launch;
+  `--screenshot <out.png>` stages a demo state, captures the window and exits
+  (used to generate the screenshot above)
 - Struct member / property group ordering restored from PEX debug info
 - Debug line number comments (`; #DEBUG_LINE_NO:`) from PEX debug data
 - Experimental Starfield syntax (`Guard`, `TryGuard`,

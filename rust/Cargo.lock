@@ -573,6 +573,7 @@ dependencies = [
  "chrono",
  "decompiler",
  "eframe",
+ "image",
  "pex",
  "rfd",
  "wgpu",

@@ -18,3 +18,4 @@ eframe = { version = "0.32", default-features = false, features = ["wgpu", "defa
 wgpu = { version = "25", default-features = false, features = ["vulkan", "gles", "metal", "dx12"] }
 rfd = "0.15"
 chrono = "0.4"
+image = { version = "0.25", default-features = false, features = ["png"] }

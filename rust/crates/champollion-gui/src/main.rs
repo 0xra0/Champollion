@@ -9,11 +9,23 @@ use eframe::egui;
 fn main() -> eframe::Result {
     // `champollion-gui [files-or-dirs...]` preloads the given .pex files
     // (directories are scanned recursively) at startup.
-    let initial: Vec<std::path::PathBuf> = std::env::args()
-        .skip(1)
-        .filter(|a| !a.starts_with('-'))
-        .map(std::path::PathBuf::from)
-        .collect();
+    // `--screenshot <path>` (or `--screenshot=<path>`) stages a demo state:
+    // loads the given files, selects and decompiles the first one, waits for
+    // the UI to settle, saves a PNG of the window and exits. Useful for docs.
+    let mut initial: Vec<std::path::PathBuf> = Vec::new();
+    let mut screenshot: Option<std::path::PathBuf> = None;
+    let mut args = std::env::args().skip(1).peekable();
+    while let Some(a) = args.next() {
+        if let Some(rest) = a.strip_prefix("--screenshot") {
+            if let Some(p) = rest.strip_prefix('=') {
+                screenshot = Some(std::path::PathBuf::from(p));
+            } else if a == "--screenshot" {
+                screenshot = args.next().map(std::path::PathBuf::from);
+            }
+        } else if !a.starts_with('-') {
+            initial.push(std::path::PathBuf::from(a));
+        }
+    }
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_inner_size([1180.0, 760.0])
@@ -27,7 +39,7 @@ fn main() -> eframe::Result {
         options,
         Box::new(|cc| {
             setup_style(&cc.egui_ctx);
-            Ok(Box::new(app::ChampollionApp::new(cc, initial)))
+            Ok(Box::new(app::ChampollionApp::new(cc, initial, screenshot)))
         }),
     )
 }
