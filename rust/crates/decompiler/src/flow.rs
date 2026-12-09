@@ -11,13 +11,14 @@ use pex::Value;
 
 impl<'a> PscDecompiler<'a> {
     /// `rebuildExpressionsInBlocks`.
-    pub fn rebuild_expressions_in_blocks(&mut self) {
+    pub fn rebuild_expressions_in_blocks(&mut self) -> Result<(), DecompError> {
         let keys: Vec<usize> = self.block_map.keys().copied().collect();
         for key in keys {
             let bi = self.block_map[&key];
             let scope = self.blocks[bi].scope;
-            self.rebuild_expression(scope);
+            self.rebuild_expression(scope)?;
         }
+        Ok(())
     }
 
     /// `rebuildExpression` — propagate each expression's result into the
@@ -117,10 +118,11 @@ impl<'a> PscDecompiler<'a> {
 
                 if let NodeKind::Assign = self.arena.kind(back) {
                     let dest = self.arena.child(back, slot::DESTINATION).unwrap();
-                    if let NodeKind::Constant { value } = self.arena.kind(dest) {
-                        if let Value::Identifier(id) = *value {
-                            result = id;
-                        }
+                    if let NodeKind::Constant {
+                        value: Value::Identifier(id),
+                    } = self.arena.kind(dest)
+                    {
+                        result = *id;
                     }
                 }
 
@@ -135,7 +137,7 @@ impl<'a> PscDecompiler<'a> {
                     debug_assert!(!(maybe_and && maybe_or));
 
                     let next = if maybe_and { on_true } else { on_false };
-                    let jumpnext = if maybe_and { on_false } else { on_true };
+                    let _jumpnext = if maybe_and { on_false } else { on_true };
 
                     // Debug info heuristic: only squeeze statements that were
                     // on the same (or the immediately following) source line.
@@ -189,12 +191,14 @@ impl<'a> PscDecompiler<'a> {
                                 if source_back_is_assign {
                                     let dest =
                                         self.arena.child(on_true_back, slot::DESTINATION).unwrap();
-                                    if let NodeKind::Constant { value } = self.arena.kind(dest) {
-                                        if let Value::Identifier(id) = *value {
-                                            and_result = id;
-                                            if self.arena.children_len(on_true_scope) == 1
-                                                && and_result == condition
-                                            {
+                                    if let NodeKind::Constant {
+                                        value: Value::Identifier(id),
+                                    } = self.arena.kind(dest)
+                                    {
+                                        and_result = *id;
+                                        if self.arena.children_len(on_true_scope) == 1
+                                            && and_result == condition
+                                        {
                                                 let val = self
                                                     .arena
                                                     .child(on_true_back, slot::VALUE)
@@ -204,7 +208,6 @@ impl<'a> PscDecompiler<'a> {
                                             }
                                         }
                                     }
-                                }
                             }
 
                             if self.arena.children_len(on_true_scope) == 1
@@ -242,7 +245,7 @@ impl<'a> PscDecompiler<'a> {
                                 self.block_map.remove(&self.blocks[on_true_idx].begin);
                                 self.arena
                                     .merge_children(scope, self.blocks[on_false_idx].scope);
-                                self.rebuild_expression(scope);
+                                self.rebuild_expression(scope)?;
                                 let on_false_end = self.blocks[on_false_idx].end;
                                 if on_false_end != BLOCK_END {
                                     let of = &self.blocks[on_false_idx];
@@ -279,12 +282,14 @@ impl<'a> PscDecompiler<'a> {
                             if let NodeKind::Assign = self.arena.kind(on_false_back) {
                                 let dest =
                                     self.arena.child(on_false_back, slot::DESTINATION).unwrap();
-                                if let NodeKind::Constant { value } = self.arena.kind(dest) {
-                                    if let Value::Identifier(id) = *value {
-                                        or_result = id;
-                                        if self.arena.children_len(on_false_scope) == 1
-                                            && or_result == condition
-                                        {
+                                if let NodeKind::Constant {
+                                    value: Value::Identifier(id),
+                                } = self.arena.kind(dest)
+                                {
+                                    or_result = *id;
+                                    if self.arena.children_len(on_false_scope) == 1
+                                        && or_result == condition
+                                    {
                                             let val = self
                                                 .arena
                                                 .child(on_false_back, slot::VALUE)
@@ -293,7 +298,6 @@ impl<'a> PscDecompiler<'a> {
                                             self.arena.push(on_false_scope, val);
                                         }
                                     }
-                                }
                             }
 
                             if self.arena.children_len(on_false_scope) == 1
@@ -331,7 +335,7 @@ impl<'a> PscDecompiler<'a> {
                                 self.block_map.remove(&self.blocks[on_false_idx].begin);
                                 self.arena
                                     .merge_children(scope, self.blocks[on_true_idx].scope);
-                                self.rebuild_expression(scope);
+                                self.rebuild_expression(scope)?;
                                 let on_true_end = self.blocks[on_true_idx].end;
                                 if on_true_end != BLOCK_END {
                                     let ot = &self.blocks[on_true_idx];
@@ -343,7 +347,6 @@ impl<'a> PscDecompiler<'a> {
                                     s.next = nxt;
                                     s.on_false = onf;
                                     self.block_map.remove(&otb);
-                                    advance = 0;
                                 } else {
                                     let ot = &self.blocks[on_true_idx];
                                     let (end2, cond) = (ot.begin, ot.condition);
@@ -388,7 +391,7 @@ impl<'a> PscDecompiler<'a> {
         }
         let result = self.arena.new_scope();
         let mut it_key = start_block;
-        let mut guard = 0usize;
+        let _guard = 0usize;
         let mut guard = 0usize;
         while it_key != end_block {
             guard += 1;
@@ -490,7 +493,7 @@ impl<'a> PscDecompiler<'a> {
                 }
             }
         }
-        self.rebuild_expression(result);
+        self.rebuild_expression(result)?;
         Ok(result)
     }
 

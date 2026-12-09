@@ -26,9 +26,12 @@ fn vint(v: i32) -> Vec<u8> {
 }
 
 
+/// One instruction: `(opcode, raw argument bytes)`.
+type Instr = (u8, Vec<u8>);
+
 /// Builds a minimal Fallout 4-style PEX in memory (matches the structure
 /// read by `pex::reader`; byte layout documented inline).
-fn build_pex(strings: &[&str], functions: &[(&str, &str, &[(u8, Vec<u8>)])]) -> Vec<u8> {
+fn build_pex(strings: &[&str], functions: &[(&str, &str, &[Instr])]) -> Vec<u8> {
     let mut o = Vec::new();
     o.extend_from_slice(&0xFA57_C0DEu32.to_le_bytes()); // magic (LE)
     o.push(3); // major
@@ -82,7 +85,7 @@ fn build_pex(strings: &[&str], functions: &[(&str, &str, &[(u8, Vec<u8>)])]) -> 
     o
 }
 
-fn op(opcode: u8, args: Vec<u8>) -> (u8, Vec<u8>) {
+fn op(opcode: u8, args: Vec<u8>) -> Instr {
     (opcode, args)
 }
 

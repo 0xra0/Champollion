@@ -36,12 +36,11 @@ impl StringTable {
     /// Case-insensitive lookup, mirroring `findIdentifier`
     /// (uses `strcasecmp` semantics on the raw bytes).
     pub fn find_identifier(&self, id: &str) -> Index {
-        for (i, item) in self.table.iter().enumerate() {
-            if eq_ignore_ascii_case_bytes(item.as_bytes(), id.as_bytes()) {
-                return Index(i as u16);
-            }
-        }
-        Index(UNDEFINED)
+        self.table
+            .iter()
+            .position(|item| item.eq_ignore_ascii_case(id))
+            .map(|i| Index(i as u16))
+            .unwrap_or_default()
     }
 
     pub fn push_back(&mut self, value: String) {
@@ -112,15 +111,7 @@ impl Index {
     }
 }
 
-/// Byte-wise ASCII case-insensitive comparison (`strcasecmp`).
-pub fn eq_ignore_ascii_case_bytes(a: &[u8], b: &[u8]) -> bool {
-    a.len() == b.len()
-        && a.iter()
-            .zip(b.iter())
-            .all(|(x, y)| x.to_ascii_lowercase() == y.to_ascii_lowercase())
-}
-
-/// `strncasecmp(a, b) == 0` equivalent for equal-or-prefix comparisons.
+/// `strcasecmp(a, b) == 0` equivalent.
 pub fn caseless_eq(a: &str, b: &str) -> bool {
-    eq_ignore_ascii_case_bytes(a.as_bytes(), b.as_bytes())
+    a.eq_ignore_ascii_case(b)
 }

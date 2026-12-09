@@ -1,7 +1,7 @@
 //! Tree-to-source code generation — port of `PscCodeGenerator`.
 
-use crate::decompiler::{is_temp_var_gen, get_var_name_gen, PscDecompiler};
-use crate::node::{slot, Arena, NodeId, NodeKind};
+use crate::decompiler::PscDecompiler;
+use crate::node::{slot, NodeId, NodeKind};
 use crate::type_names::map_type;
 
 pub const WARNING_COMMENT_PREFIX: &str = ";***";
@@ -13,6 +13,12 @@ pub struct GeneratorState {
     min_ip: i64,
     max_ip: i64,
     experimental_warnings: Vec<String>,
+}
+
+impl Default for GeneratorState {
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 impl GeneratorState {

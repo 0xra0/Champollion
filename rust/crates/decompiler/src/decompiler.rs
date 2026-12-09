@@ -130,12 +130,12 @@ impl<'a> PscDecompiler<'a> {
 
         decompiler.find_var_types();
         decompiler.create_flow_blocks()?;
-        decompiler.rebuild_expressions_in_blocks();
+        decompiler.rebuild_expressions_in_blocks()?;
         let count = function.instructions.len();
         decompiler.rebuild_boolean_operators(0, count)?;
         let program_tree = decompiler.rebuild_control_flow(0, count)?;
         decompiler.declare_variables(program_tree);
-        decompiler.rebuild_locks(program_tree);
+        decompiler.rebuild_locks(program_tree)?;
         decompiler.clean_up_tree(program_tree)?;
         decompiler.generate_code(program_tree);
         Ok(decompiler)
@@ -146,7 +146,7 @@ impl<'a> PscDecompiler<'a> {
     }
 
     pub fn str_of(&self, index: Index) -> &str {
-        index.as_string(&&self.table)
+        index.as_string(&self.table)
     }
 
     /// `findVarTypes`.
@@ -169,11 +169,6 @@ impl<'a> PscDecompiler<'a> {
             .get(&var.as_index())
             .copied()
             .unwrap_or(Index::default())
-    }
-
-    /// `fromValue`.
-    fn from_value(&mut self, ip: Ip, value: Value) -> NodeId {
-        self.arena.new_constant(ip, value)
     }
 
     /// `checkAssign` — wrap an expression in an assign when its result is a
@@ -200,8 +195,12 @@ impl<'a> PscDecompiler<'a> {
         if begin >= instructions.len() || end >= instructions.len() {
             return;
         }
-        for ip in begin..=end {
-            let ins = &instructions[ip];
+        for (ip, ins) in instructions
+            .iter()
+            .enumerate()
+            .skip(begin)
+            .take(end - begin + 1)
+        {
             let mut line = String::new();
             for _ in 0..level {
                 line.push_str("  ");
@@ -296,7 +295,7 @@ impl<'a> PscDecompiler<'a> {
                         Value::Bool(true) => self.temp_table.find_identifier("true"),
                         Value::Bool(false) => self.temp_table.find_identifier("false"),
                         Value::Integer(n) => {
-                            self.temp_table.get(*n as u16).unwrap_or(Index::default())
+                            self.temp_table.get(*n as u16).unwrap_or_default()
                         }
                         _ => Index::default(),
                     };

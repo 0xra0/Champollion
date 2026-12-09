@@ -2,11 +2,11 @@
 //! names (lowercase) and native classes per game.
 
 /// `Skyrim::NativeClasses`
-pub static SkyrimNativeClasses: &[&str] = &[
+pub static SKYRIM_NATIVE_CLASSES: &[&str] = &[
 ];
 
 /// `Skyrim::EventNamesLowerCase`
-pub static SkyrimEventNamesLowerCase: &[&str] = &[
+pub static SKYRIM_EVENT_NAMES_LOWER_CASE: &[&str] = &[
     "onanimationevent",
     "onanimationeventunregistered",
     "oneffectfinish",
@@ -120,7 +120,7 @@ pub static SkyrimEventNamesLowerCase: &[&str] = &[
 ];
 
 /// `Fallout4::NativeClasses`
-pub static Fallout4NativeClasses: &[&str] = &[
+pub static FALLOUT4_NATIVE_CLASSES: &[&str] = &[
     "Action",
     "Activator",
     "ActiveMagicEffect",
@@ -215,7 +215,7 @@ pub static Fallout4NativeClasses: &[&str] = &[
 ];
 
 /// `Fallout4::EventNamesLowerCase`
-pub static Fallout4EventNamesLowerCase: &[&str] = &[
+pub static FALLOUT4_EVENT_NAMES_LOWER_CASE: &[&str] = &[
     "oneffectfinish",
     "oneffectstart",
     "oncombatstatechanged",
@@ -352,7 +352,7 @@ pub static Fallout4EventNamesLowerCase: &[&str] = &[
 ];
 
 /// `Starfield::NativeClasses`
-pub static StarfieldNativeClasses: &[&str] = &[
+pub static STARFIELD_NATIVE_CLASSES: &[&str] = &[
     "Action",
     "Activator",
     "ActiveMagicEffect",
@@ -456,7 +456,7 @@ pub static StarfieldNativeClasses: &[&str] = &[
 ];
 
 /// `Starfield::EventNamesLowerCase`
-pub static StarfieldEventNamesLowerCase: &[&str] = &[
+pub static STARFIELD_EVENT_NAMES_LOWER_CASE: &[&str] = &[
     "onaction",
     "onactivate",
     "onactoractivatedref",

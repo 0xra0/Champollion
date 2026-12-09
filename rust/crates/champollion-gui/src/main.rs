@@ -31,7 +31,7 @@ fn load_icon() -> egui::IconData {
     egui::IconData {
         width: 64,
         height: 64,
-        rgba: rgba.into(),
+        rgba,
     }
 }
 
@@ -76,13 +76,13 @@ fn setup_style(ctx: &egui::Context) {
     visuals.extreme_bg_color = Color32::from_rgb(17, 18, 23);
     visuals.faint_bg_color = Color32::from_rgb(31, 34, 42);
     visuals.widgets.noninteractive.bg_fill = Color32::from_rgb(31, 34, 42);
-    visuals.widgets.noninteractive.fg_stroke = egui::Stroke::new(1.0, Color32::from_rgb(200, 205, 215));
+    visuals.widgets.noninteractive.fg_stroke = egui::Stroke::new(1.0_f32, Color32::from_rgb(200, 205, 215));
     visuals.widgets.inactive.bg_fill = Color32::from_rgb(38, 42, 52);
     visuals.widgets.hovered.bg_fill = Color32::from_rgb(46, 51, 63);
     visuals.widgets.active.bg_fill = Color32::from_rgb(52, 58, 72);
     visuals.widgets.active.bg_fill = Color32::from_rgb(38, 92, 110);
     visuals.selection.bg_fill = Color32::from_rgb(38, 132, 156);
-    visuals.selection.stroke = egui::Stroke::new(1.0, Color32::from_rgb(225, 245, 255));
+    visuals.selection.stroke = egui::Stroke::new(1.0_f32, Color32::from_rgb(225, 245, 255));
     visuals.override_text_color = Some(Color32::from_rgb(214, 219, 229));
     
     

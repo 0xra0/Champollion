@@ -73,8 +73,9 @@ impl OpCode {
         if v >= MAX_OPCODE {
             None
         } else {
-            // SAFETY: OpCode is repr(u8) with contiguous discriminants 0..MAX_OPCODE.
-            Some(unsafe { std::mem::transmute(v) })
+            // SAFETY: `OpCode` is `#[repr(u8)]` with contiguous discriminants
+            // `0..MAX_OPCODE`, and `v < MAX_OPCODE` is checked above.
+            Some(unsafe { std::mem::transmute::<u8, OpCode>(v) })
         }
     }
 

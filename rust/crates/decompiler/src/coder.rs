@@ -3,8 +3,9 @@
 use crate::decompiler::PscDecompiler;
 use crate::error::DecompError;
 use crate::event_names::{
-    Fallout4EventNamesLowerCase, Fallout4NativeClasses, SkyrimEventNamesLowerCase,
-    StarfieldEventNamesLowerCase, StarfieldNativeClasses,
+    FALLOUT4_EVENT_NAMES_LOWER_CASE, FALLOUT4_NATIVE_CLASSES,
+    SKYRIM_EVENT_NAMES_LOWER_CASE, STARFIELD_EVENT_NAMES_LOWER_CASE,
+    STARFIELD_NATIVE_CLASSES,
 };
 use crate::type_names::map_type;
 use pex::debug_info::FunctionType;
@@ -117,8 +118,8 @@ impl PscCoder {
     fn is_native_object(&self, object: &Object, script_type: ScriptType) -> bool {
         let name = object.name.as_string(&self.table);
         let list: &[&str] = match script_type {
-            ScriptType::Fallout4Script => &Fallout4NativeClasses,
-            ScriptType::StarfieldScript => &StarfieldNativeClasses,
+            ScriptType::Fallout4Script => FALLOUT4_NATIVE_CLASSES,
+            ScriptType::StarfieldScript => STARFIELD_NATIVE_CLASSES,
             _ => return false,
         };
         list.iter().any(|native| caseless_eq(name, native))
@@ -511,9 +512,9 @@ impl PscCoder {
             // Check against the built-in event names for the target game.
             let function_lower = function_name.to_lowercase();
             let events: &[&str] = match pex.game_type() {
-                ScriptType::SkyrimScript => &SkyrimEventNamesLowerCase,
-                ScriptType::Fallout4Script => &Fallout4EventNamesLowerCase,
-                ScriptType::StarfieldScript => &StarfieldEventNamesLowerCase,
+                ScriptType::SkyrimScript => SKYRIM_EVENT_NAMES_LOWER_CASE,
+                ScriptType::Fallout4Script => FALLOUT4_EVENT_NAMES_LOWER_CASE,
+                ScriptType::StarfieldScript => STARFIELD_EVENT_NAMES_LOWER_CASE,
                 _ => &[],
             };
             if events.contains(&function_lower.as_str()) {
@@ -704,8 +705,7 @@ impl PscCoder {
         { let doc = function.doc_string.as_string(&self.table).to_string();
             self.write_doc_string(i, &doc); }
 
-        let mut index = 0usize;
-        for mut line in lines {
+        for (index, mut line) in lines.into_iter().enumerate() {
             if self.options.print_debug_line_no {
                 if let Some(result) = decomp.line_map.get(&index) {
                     if !result.is_empty() {
@@ -720,7 +720,6 @@ impl PscCoder {
                 }
             }
             self.write(format!("{}{}", self.indent(i + 1), line));
-            index += 1;
         }
 
         if is_event {

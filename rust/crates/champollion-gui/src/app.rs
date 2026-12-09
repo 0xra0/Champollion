@@ -48,7 +48,7 @@ struct DecompileResult {
 enum WorkerMsg {
     Done {
         path: PathBuf,
-        result: Result<DecompileResult, String>,
+        result: Result<Box<DecompileResult>, String>,
     },
     Finished,
 }
@@ -163,7 +163,7 @@ impl ChampollionApp {
         std::thread::spawn(move || {
             for path in paths {
                 let result = decompile_one(&path, &opts);
-                let _ = tx.send(WorkerMsg::Done { path, result });
+                let _ = tx.send(WorkerMsg::Done { path, result: result.map(Box::new) });
             }
             let _ = tx.send(WorkerMsg::Finished);
         });
@@ -197,7 +197,7 @@ impl ChampollionApp {
                                     entry.status = Status::Ok;
                                 }
                             }
-                            self.results.insert(path, decomp);
+                            self.results.insert(path, *decomp);
                         }
                         Err(err) => {
                             self.log_line(format!("ERROR {}: {}", path.display(), err));
@@ -249,7 +249,7 @@ impl ChampollionApp {
     }
 }
 
-fn decompile_one(path: &PathBuf, opts: &Options) -> Result<DecompileResult, String> {
+fn decompile_one(path: &std::path::Path, opts: &Options) -> Result<DecompileResult, String> {
     let mut pex = pex::reader::read_file(path).map_err(|e| e.to_string())?;
     pex.sort();
     let header = summarize(&pex);
@@ -360,7 +360,7 @@ impl ChampollionApp {
                         can_decompile,
                         egui::Button::new(RichText::new("▶ Decompile All").color(Color32::WHITE))
                             .fill(ACCENT_DIM)
-                            .rounding(6.0),
+                            .corner_radius(6),
                     )
                     .clicked()
                 {
@@ -432,7 +432,7 @@ impl ChampollionApp {
                         .file_name()
                         .map(|n| n.to_string_lossy().to_string())
                         .unwrap_or_else(|| entry.path.display().to_string());
-                    let (icon, color) = match entry.status {
+                    let (icon, _color) = match entry.status {
                         Status::Pending => ("○", MUTED),
                         Status::Ok => ("●", GOOD),
                         Status::Failed => ("✕", BAD),

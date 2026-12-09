@@ -278,7 +278,7 @@ impl Arena {
 }
 
 /// Collect nodes of a matching kind (pre-order), like `WithNode::from`.
-pub fn collect_kind<'a, F>(arena: &Arena, tree: NodeId, pred: &mut F, out: &mut Vec<NodeId>)
+pub fn collect_kind<F>(arena: &Arena, tree: NodeId, pred: &mut F, out: &mut Vec<NodeId>)
 where
     F: FnMut(&Arena, NodeId) -> bool,
 {

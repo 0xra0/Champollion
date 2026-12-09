@@ -9,8 +9,8 @@ use crate::error::PexError;
 use crate::header::Header;
 use crate::instruction::{Instruction, OpCode};
 use crate::object::{
-    Function, Guard, Object, Property, PropertyFlag, State, StructInfo, StructMember, TypedName,
-    Variable,
+    Function, Guard, Guards, Object, Properties, Property, PropertyFlag, State, StructInfo,
+    StructInfos, StructMember, TypedName, TypedNames, Variable, Variables, States,
 };
 use crate::string_table::{Index, StringTable};
 use crate::value::{Value, ValueType};
@@ -102,17 +102,21 @@ impl<'a> FileReader<'a> {
 
             let function_count = self.get_u16()?;
             for _ in 0..function_count {
-                let mut function_info = FunctionInfo::default();
-                function_info.object_name = self.get_string_index()?;
-                function_info.state_name = self.get_string_index()?;
-                function_info.function_name = self.get_string_index()?;
-                function_info.function_type = FunctionType::from_u8(self.get_u8()?)
-                    .unwrap_or(FunctionType::Method);
+                let object_name = self.get_string_index()?;
+                let state_name = self.get_string_index()?;
+                let function_name = self.get_string_index()?;
+                let function_type =
+                    FunctionType::from_u8(self.get_u8()?).unwrap_or(FunctionType::Method);
                 let instruction_count = self.get_u16()?;
-                for _ in 0..instruction_count {
-                    function_info.line_numbers.push(self.get_u16()?);
-                }
-                debug_info.function_infos.push(function_info);
+                debug_info.function_infos.push(FunctionInfo {
+                    object_name,
+                    state_name,
+                    function_name,
+                    function_type,
+                    line_numbers: (0..instruction_count)
+                        .map(|_| self.get_u16())
+                        .collect::<Result<Vec<_>, _>>()?,
+                });
             }
 
             // Skyrim scripts do not have the following info.
@@ -122,28 +126,34 @@ impl<'a> FileReader<'a> {
 
             let group_count = self.get_u16()?;
             for _ in 0..group_count {
-                let mut group = PropertyGroup::default();
-                group.object_name = self.get_string_index()?;
-                group.group_name = self.get_string_index()?;
-                group.doc_string = self.get_string_index()?;
-                group.user_flags = self.get_u32()?;
+                let object_name = self.get_string_index()?;
+                let group_name = self.get_string_index()?;
+                let doc_string = self.get_string_index()?;
+                let user_flags = self.get_u32()?;
                 let name_count = self.get_u16()?;
-                for _ in 0..name_count {
-                    group.names.push(self.get_string_index()?);
-                }
-                debug_info.property_groups.push(group);
+                debug_info.property_groups.push(PropertyGroup {
+                    object_name,
+                    group_name,
+                    doc_string,
+                    user_flags,
+                    names: (0..name_count)
+                        .map(|_| self.get_string_index())
+                        .collect::<Result<Vec<_>, _>>()?,
+                });
             }
 
             let order_count = self.get_u16()?;
             for _ in 0..order_count {
-                let mut order = StructOrder::default();
-                order.object_name = self.get_string_index()?;
-                order.order_name = self.get_string_index()?;
+                let object_name = self.get_string_index()?;
+                let order_name = self.get_string_index()?;
                 let name_count = self.get_u16()?;
-                for _ in 0..name_count {
-                    order.names.push(self.get_string_index()?);
-                }
-                debug_info.struct_orders.push(order);
+                debug_info.struct_orders.push(StructOrder {
+                    object_name,
+                    order_name,
+                    names: (0..name_count)
+                        .map(|_| self.get_string_index())
+                        .collect::<Result<Vec<_>, _>>()?,
+                });
             }
         }
         Ok(())
@@ -152,10 +162,10 @@ impl<'a> FileReader<'a> {
     fn read_user_flags(&mut self, user_flags: &mut Vec<UserFlag>) -> Result<(), PexError> {
         let count = self.get_u16()?;
         for _ in 0..count {
-            let mut flag = UserFlag::default();
-            flag.name = self.get_string_index()?;
-            flag.flag_index = self.get_u8()?;
-            user_flags.push(flag);
+            user_flags.push(UserFlag {
+                name: self.get_string_index()?,
+                flag_index: self.get_u8()?,
+            });
         }
         Ok(())
     }
@@ -167,28 +177,46 @@ impl<'a> FileReader<'a> {
     ) -> Result<(), PexError> {
         let count = self.get_u16()?;
         for _ in 0..count {
-            let mut object = Object::default();
-            object.name = self.get_string_index()?;
+            let name = self.get_string_index()?;
             let _unused = self.get_u32()?;
-            object.parent_class_name = self.get_string_index()?;
-            object.doc_string = self.get_string_index()?;
+            let parent_class_name = self.get_string_index()?;
+            let doc_string = self.get_string_index()?;
             // Skyrim scripts do not have this info.
-            if self.endianness == Endianness::Little {
-                object.const_flag = self.get_u8()?;
-            }
-            object.user_flags = self.get_u32()?;
-            object.auto_state_name = self.get_string_index()?;
+            let const_flag = if self.endianness == Endianness::Little {
+                self.get_u8()?
+            } else {
+                0
+            };
+            let user_flags = self.get_u32()?;
+            let auto_state_name = self.get_string_index()?;
             // Skyrim scripts do not have this info.
+            let mut struct_infos = StructInfos::new();
             if self.endianness == Endianness::Little {
-                self.read_struct_infos(&mut object.struct_infos)?;
+                self.read_struct_infos(&mut struct_infos)?;
             }
-            self.read_variables(&mut object.variables)?;
+            let mut variables = Variables::new();
+            self.read_variables(&mut variables)?;
+            let mut guards = Guards::new();
             if script_type == ScriptType::StarfieldScript {
-                self.read_guards(&mut object.guards)?;
+                self.read_guards(&mut guards)?;
             }
-            self.read_properties(&mut object.properties)?;
-            self.read_states(&mut object.states)?;
-            objects.push(object);
+            let mut properties = Properties::new();
+            self.read_properties(&mut properties)?;
+            let mut states = States::new();
+            self.read_states(&mut states)?;
+            objects.push(Object {
+                name,
+                parent_class_name,
+                doc_string,
+                const_flag,
+                user_flags,
+                auto_state_name,
+                struct_infos,
+                variables,
+                properties,
+                states,
+                guards,
+            });
         }
         Ok(())
     }
@@ -196,20 +224,20 @@ impl<'a> FileReader<'a> {
     fn read_struct_infos(&mut self, struct_infos: &mut Vec<StructInfo>) -> Result<(), PexError> {
         let info_count = self.get_u16()?;
         for _ in 0..info_count {
-            let mut info = StructInfo::default();
-            info.name = self.get_string_index()?;
+            let name = self.get_string_index()?;
             let member_count = self.get_u16()?;
+            let mut members = Vec::with_capacity(member_count as usize);
             for _ in 0..member_count {
-                let mut member = StructMember::default();
-                member.name = self.get_string_index()?;
-                member.type_name = self.get_string_index()?;
-                member.user_flags = self.get_u32()?;
-                member.value = self.get_value()?;
-                member.const_flag = self.get_u8()?;
-                member.doc_string = self.get_string_index()?;
-                info.members.push(member);
+                members.push(StructMember {
+                    name: self.get_string_index()?,
+                    type_name: self.get_string_index()?,
+                    user_flags: self.get_u32()?,
+                    value: self.get_value()?,
+                    const_flag: self.get_u8()?,
+                    doc_string: self.get_string_index()?,
+                });
             }
-            struct_infos.push(info);
+            struct_infos.push(StructInfo { name, members });
         }
         Ok(())
     }
@@ -217,16 +245,17 @@ impl<'a> FileReader<'a> {
     fn read_variables(&mut self, variables: &mut Vec<Variable>) -> Result<(), PexError> {
         let variable_count = self.get_u16()?;
         for _ in 0..variable_count {
-            let mut variable = Variable::default();
-            variable.name = self.get_string_index()?;
-            variable.type_name = self.get_string_index()?;
-            variable.user_flags = self.get_u32()?;
-            variable.default_value = self.get_value()?;
+            let name = self.get_string_index()?;
+            let type_name = self.get_string_index()?;
+            let user_flags = self.get_u32()?;
+            let default_value = self.get_value()?;
             // Skyrim scripts do not have this info.
-            if self.endianness == Endianness::Little {
-                variable.const_flag = self.get_u8()?;
-            }
-            variables.push(variable);
+            let const_flag = if self.endianness == Endianness::Little {
+                self.get_u8()?
+            } else {
+                0
+            };
+            variables.push(Variable { name, type_name, user_flags, default_value, const_flag });
         }
         Ok(())
     }
@@ -234,23 +263,36 @@ impl<'a> FileReader<'a> {
     fn read_properties(&mut self, properties: &mut Vec<Property>) -> Result<(), PexError> {
         let property_count = self.get_u16()?;
         for _ in 0..property_count {
-            let mut property = Property::default();
-            property.name = self.get_string_index()?;
-            property.type_name = self.get_string_index()?;
-            property.doc_string = self.get_string_index()?;
-            property.user_flags = self.get_u32()?;
-            property.flags = PropertyFlag(self.get_u8()?);
-            if property.has_auto_var() {
-                property.auto_var_name = self.get_string_index()?;
+            let name = self.get_string_index()?;
+            let type_name = self.get_string_index()?;
+            let doc_string = self.get_string_index()?;
+            let user_flags = self.get_u32()?;
+            let flags = PropertyFlag(self.get_u8()?);
+            let (auto_var_name, read_function, write_function) = if flags.contains(PropertyFlag::AUTOVAR) {
+                (self.get_string_index()?, Function::default(), Function::default())
             } else {
-                if property.is_readable() {
-                    property.read_function = self.read_function()?;
-                }
-                if property.is_writable() {
-                    property.write_function = self.read_function()?;
-                }
-            }
-            properties.push(property);
+                let read_function = if flags.contains(PropertyFlag::READ) {
+                    self.read_function()?
+                } else {
+                    Function::default()
+                };
+                let write_function = if flags.contains(PropertyFlag::WRITE) {
+                    self.read_function()?
+                } else {
+                    Function::default()
+                };
+                (Index::default(), read_function, write_function)
+            };
+            properties.push(Property {
+                name,
+                type_name,
+                doc_string,
+                user_flags,
+                flags,
+                auto_var_name,
+                read_function,
+                write_function,
+            });
         }
         Ok(())
     }
@@ -258,16 +300,16 @@ impl<'a> FileReader<'a> {
     fn read_states(&mut self, states: &mut Vec<State>) -> Result<(), PexError> {
         let state_count = self.get_u16()?;
         for _ in 0..state_count {
-            let mut state = State::default();
-            state.name = self.get_string_index()?;
+            let name = self.get_string_index()?;
             let function_count = self.get_u16()?;
+            let mut functions = Vec::with_capacity(function_count as usize);
             for _ in 0..function_count {
-                let mut function = Function::default();
-                function.name = self.get_string_index()?;
-                self.fill_function(&mut function)?;
-                state.functions.push(function);
+                let fname = self.get_string_index()?;
+                let mut f = self.read_named_function()?;
+                f.name = fname;
+                functions.push(f);
             }
-            states.push(state);
+            states.push(State { name, functions });
         }
         Ok(())
     }
@@ -275,40 +317,48 @@ impl<'a> FileReader<'a> {
     fn read_guards(&mut self, guards: &mut Vec<Guard>) -> Result<(), PexError> {
         let guard_count = self.get_u16()?;
         for _ in 0..guard_count {
-            let mut guard = Guard::default();
-            guard.name = self.get_string_index()?;
-            guards.push(guard);
+            guards.push(Guard { name: self.get_string_index()? });
         }
         Ok(())
     }
 
     fn read_function(&mut self) -> Result<Function, PexError> {
-        let mut function = Function::default();
-        self.fill_function(&mut function)?;
-        Ok(function)
+        self.read_named_function()
     }
 
-    fn fill_function(&mut self, function: &mut Function) -> Result<(), PexError> {
-        function.return_type_name = self.get_string_index()?;
-        function.doc_string = self.get_string_index()?;
-        function.user_flags = self.get_u32()?;
-        function.flags = self.get_u8()?;
+    /// Reads a function signature and body (the C++ `fill_function`).
+    fn read_named_function(&mut self) -> Result<Function, PexError> {
+        let return_type_name = self.get_string_index()?;
+        let doc_string = self.get_string_index()?;
+        let user_flags = self.get_u32()?;
+        let flags = self.get_u8()?;
         let param_count = self.get_u16()?;
-        for _ in 0..param_count {
-            let mut param = TypedName::default();
-            param.name = self.get_string_index()?;
-            param.type_name = self.get_string_index()?;
-            function.params.push(param);
-        }
+        let params = self.read_typed_names(param_count)?;
         let local_count = self.get_u16()?;
-        for _ in 0..local_count {
-            let mut local = TypedName::default();
-            local.name = self.get_string_index()?;
-            local.type_name = self.get_string_index()?;
-            function.locals.push(local);
-        }
-        self.read_instructions(&mut function.instructions)?;
-        Ok(())
+        let locals = self.read_typed_names(local_count)?;
+        let mut instructions = Vec::new();
+        self.read_instructions(&mut instructions)?;
+        Ok(Function {
+            name: Index::default(),
+            return_type_name,
+            doc_string,
+            user_flags,
+            flags,
+            params,
+            locals,
+            instructions,
+        })
+    }
+
+    fn read_typed_names(&mut self, count: u16) -> Result<TypedNames, PexError> {
+        (0..count)
+            .map(|_| {
+                Ok(TypedName {
+                    name: self.get_string_index()?,
+                    type_name: self.get_string_index()?,
+                })
+            })
+            .collect()
     }
 
     fn read_instructions(

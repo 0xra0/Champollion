@@ -29,8 +29,9 @@ impl ValueType {
 }
 
 /// Variant value: identifiers/strings hold string-table indexes.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub enum Value {
+    #[default]
     None,
     /// `true` in the C++ constructor means "identifier".
     Identifier(Index),
@@ -38,12 +39,6 @@ pub enum Value {
     Integer(i32),
     Float(f32),
     Bool(bool),
-}
-
-impl Default for Value {
-    fn default() -> Self {
-        Value::None
-    }
 }
 
 impl Value {

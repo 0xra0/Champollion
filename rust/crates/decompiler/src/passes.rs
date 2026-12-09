@@ -61,7 +61,7 @@ impl<'a> PscDecompiler<'a> {
         // 1. Remove Copy nodes, which were used to assign to temporaries.
         {
             let mut pred =
-                |arena: &Arena, id: NodeId| matches!(arena.kind(id), NodeKind::Copy { .. });
+                |arena: &Arena, id: NodeId| matches!(arena.kind(id), NodeKind::Copy);
             let mut replace = |arena: &mut Arena, id: NodeId| -> NodeId {
                 arena.child(id, slot::VALUE).unwrap()
             };
@@ -72,7 +72,7 @@ impl<'a> PscDecompiler<'a> {
         {
             let mut targets: Vec<NodeId> = Vec::new();
             {
-                let mut pred = |arena: &Arena, id: NodeId| {
+                let _pred = |arena: &Arena, id: NodeId| {
                     if let NodeKind::Cast { type_name } = arena.kind(id) {
                         if let Some(value) = arena.child(id, slot::VALUE) {
                             if let NodeKind::Constant {
@@ -275,7 +275,7 @@ impl<'a> PscDecompiler<'a> {
     }
 
     /// `rebuildLocks` — lift `Guard`/`TryGuard` bodies after the fact.
-    pub fn rebuild_locks(&mut self, program: NodeId) {
+    pub fn rebuild_locks(&mut self, program: NodeId) -> Result<(), DecompError> {
         // Lift TryLocks: replace IfElse nodes whose condition is a TryGuard.
         {
             let mut targets: Vec<NodeId> = Vec::new();
@@ -304,7 +304,7 @@ impl<'a> PscDecompiler<'a> {
         let mut pred = |arena: &Arena, id: NodeId| matches!(arena.kind(id), NodeKind::GuardStatement);
         collect_kind(&self.arena, program, &mut pred, &mut lock_nodes);
         for node in lock_nodes {
-            self.lift_lock_body(node);
+            self.lift_lock_body(node)?;
         }
 
         // All remaining EndGuard nodes should be gone by now.
@@ -312,11 +312,12 @@ impl<'a> PscDecompiler<'a> {
         let mut pred = |arena: &Arena, id: NodeId| matches!(arena.kind(id), NodeKind::EndGuard);
         collect_kind(&self.arena, program, &mut pred, &mut unlock_nodes);
         debug_assert!(unlock_nodes.is_empty());
+        Ok(())
     }
 
     /// `LiftLockBody` — move statements between a `Guard` and its matching
     /// `EndGuard` into the guard's body scope.
-    fn lift_lock_body(&mut self, guard: NodeId) {
+    fn lift_lock_body(&mut self, guard: NodeId) -> Result<(), DecompError> {
         let parent_scope = self.arena.nodes[guard].parent.unwrap();
         let guard_params = self.arena.child(guard, slot::PARAMETERS).unwrap();
 
@@ -383,7 +384,8 @@ impl<'a> PscDecompiler<'a> {
         }
 
         self.remove_unlocks_from_body(lock_scope, guard);
-        self.rebuild_expression(lock_scope);
+        self.rebuild_expression(lock_scope)?;
+        Ok(())
     }
 
     /// `RemoveUnlocksFromBody`.
@@ -457,7 +459,7 @@ fn apply_id_transform<F>(
     F: Fn(&mut Arena, NodeId) -> NodeId,
 {
     let set: std::collections::HashSet<NodeId> = targets.iter().copied().collect();
-    let mut pred = |arena: &Arena, id: NodeId| set.contains(&id);
+    let mut pred = |_arena: &Arena, id: NodeId| set.contains(&id);
     let mut replace = replace;
     crate::construct::transform_kind(arena, program, &mut pred, &mut replace);
 }

@@ -39,7 +39,7 @@ jobs:
         run: cargo test --workspace
 
       - name: Clippy (advisory)
-        run: cargo clippy --workspace --all-targets
+        run: cargo clippy --workspace --all-targets -- -D warnings
 
       - name: Stage artifacts (Linux)
         if: runner.os != 'Windows'

@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
 use clap::{Arg, ArgAction, Command};
-use decompiler::{PscCoder, PscCoderOptions};
+use decompiler::PscCoderOptions;
 use pex::{Binary, ScriptType};
 
 pub const VERSION_STRING: &str = "Champollion PEX decompiler v1.3.2";
@@ -109,9 +109,7 @@ fn collect_inputs(matches: &clap::ArgMatches, params: &mut Params) {
         let patterns: Vec<String> = inputs.map(|s| s.to_string()).collect();
         for pattern in &patterns {
             let path = Path::new(pattern);
-            if path.is_dir() {
-                params.inputs.push(path.to_path_buf());
-            } else if path.exists() {
+            if path.is_dir() || path.exists() {
                 params.inputs.push(path.to_path_buf());
             } else {
                 // Try glob expansion.
@@ -132,16 +130,11 @@ fn collect_inputs(matches: &clap::ArgMatches, params: &mut Params) {
     }
 }
 
+#[derive(Default)]
 struct ProcessResults {
     output: Vec<String>,
     is_starfield: bool,
     failed: bool,
-}
-
-impl Default for ProcessResults {
-    fn default() -> Self {
-        ProcessResults { output: Vec::new(), is_starfield: false, failed: false }
-    }
 }
 
 fn format_ctime(t: i64) -> String {
