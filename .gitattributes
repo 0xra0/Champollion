@@ -1,2 +1,27 @@
-# Auto detect text files and perform LF normalization
+# Normalize line endings on commit/checkout.
 * text=auto
+
+# Sources: LF everywhere, Rust-aware diff hunk headers.
+*.rs    text diff=rust
+*.toml  text
+*.md    text
+*.yml   text
+*.lock  text
+
+# Windows scripts keep CRLF.
+*.bat   text eol=crlf
+*.cmd   text eol=crlf
+*.ps1   text eol=crlf
+
+# Binaries — never normalize.
+*.pex   binary
+*.zip   binary
+*.png   binary
+*.ico   binary
+*.exe   binary
+
+# Language statistics: generated data tables should not count as Rust code.
+rust/crates/decompiler/src/event_names.rs linguist-generated=true
+
+# Keep build output out of source archives.
+rust/target/ export-ignore
